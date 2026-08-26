@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Animal Match — A Memory Game for Kids</title>
+<style>
+  :root {
+    --bg1: #fff1c1;
+    --bg2: #c1f0ff;
+    --card-back-1: #6ec6ff;
+    --card-back-2: #4fa8e0;
+    --panel: #ffffffcc;
+    --ink: #3a2e5c;
+    --accent: #ff6f91;
+    --accent2: #6ee7b7;
+    --good: #34c759;
+    --shadow: 0 8px 20px rgba(60, 40, 100, 0.18);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    font-family: "Segoe UI", "Comic Sans MS", "Trebuchet MS", Verdana, sans-serif;
+    background: linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 100%);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+  }
+
+  .title {
+    font-size: clamp(28px, 6vw, 46px);
+    font-weight: 800;
+    margin: 8px 0 4px;
+    text-align: center;
+    text-shadow: 2px 2px 0 rgba(255,255,255,0.6);
+    letter-spacing: 1px;
+  }
+
+  .title span { color: var(--accent); }
+
+  .subtitle {
+    margin: 0 0 16px;
+    font-size: clamp(14px, 2.5vw, 18px);
+    text-align: center;
+    opacity: 0.85;
+  }
+
+  .panel {
+    background: var(--panel);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    padding: 14px 20px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 64px;
+  }
+
+  .stat .value {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .stat .label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.7;
+  }
+
+  button {
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 15px;
+    border: none;
+    border-radius: 999px;
+    padding: 10px 20px;
+    cursor: pointer;
+    background: var(--accent);
+    color: white;
+    box-shadow: 0 4px 0 #c24866;
+    transition: transform 0.08s ease;
+  }
+
+  button:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #c24866;
+  }
+
+  button.secondary {
+    background: var(--accent2);
+    box-shadow: 0 4px 0 #2fae86;
+  }
+
+  button.secondary:active {
+    box-shadow: 0 1px 0 #2fae86;
+  }
+
+  .difficulty {
+    display: flex;
+    gap: 8px;
+  }
+
+  .difficulty button.selected {
+    outline: 3px solid white;
+    outline-offset: -6px;
+  }
+
+  #board {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .card {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    cursor: pointer;
+  }
+
+  .card-inner {
+    position: absolute;
+    inset: 0;
+    transition: transform 0.15s ease-in;
+    transform: scaleX(1);
+  }
+
+  .card.squishing .card-inner {
+    transform: scaleX(0.05);
+  }
+
+  .card.matched .card-inner {
+    animation: pulse 0.5s ease;
+  }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+  }
+
+  .card-back {
+    background: linear-gradient(135deg, var(--card-back-1), var(--card-back-2));
+    font-size: clamp(20px, 5vw, 28px);
+  }
+
+  .card-back::after {
+    content: "?";
+    color: white;
+    font-weight: 800;
+    opacity: 0.85;
+  }
+
+  .card-front {
+    background: white;
+    font-size: clamp(28px, 8vw, 44px);
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .card.flipped .card-back,
+  .card.matched .card-back {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .card.flipped .card-front,
+  .card.matched .card-front {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .card.matched .card-front {
+    background: #eafff0;
+    border: 3px solid var(--good);
+  }
+
+  @keyframes pulse {
+    0% { filter: brightness(1); }
+    50% { filter: brightness(1.3); }
+    100% { filter: brightness(1); }
+  }
+
+  .card.shake {
+    animation: shake 0.4s;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(58, 46, 92, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    padding: 16px;
+  }
+
+  #overlay.show { display: flex; }
+
+  .win-card {
+    background: white;
+    border-radius: 24px;
+    padding: 28px 32px;
+    text-align: center;
+    max-width: 360px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+  }
+
+  .win-card h2 {
+    font-size: 30px;
+    margin: 0 0 6px;
+    color: var(--accent);
+  }
+
+  .stars {
+    font-size: 40px;
+    margin: 10px 0;
+  }
+
+  .win-card p {
+    margin: 6px 0 18px;
+    font-size: 16px;
+  }
+
+  .confetti {
+    position: fixed;
+    top: -20px;
+    width: 10px;
+    height: 16px;
+    opacity: 0.9;
+    z-index: 25;
+    pointer-events: none;
+    animation: fall linear forwards;
+  }
+
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(360deg); opacity: 0.3; }
+  }
+
+  footer {
+    margin-top: auto;
+    padding-top: 12px;
+    font-size: 12px;
+    opacity: 0.6;
+    text-align: center;
+  }
+
+  @media (max-width: 420px) {
+    .panel { padding: 10px 14px; gap: 8px; }
+    .stat { min-width: 52px; }
+  }
+</style>
+</head>
+<body>
+
+  <h1 class="title">🐾 Animal <span>Match</span> 🐾</h1>
+  <p class="subtitle">Flip the cards and find matching animal pairs!</p>
+
+  <div class="panel">
+    <div class="difficulty">
+      <button id="diffEasy" class="selected" onclick="setDifficulty(3)">Easy (3×4)</button>
+      <button id="diffHard" onclick="setDifficulty(4)">Hard (4×4)</button>
+    </div>
+    <button class="secondary" onclick="startGame()">🔄 New Game</button>
+  </div>
+
+  <div class="panel">
+    <div class="stat">
+      <div class="value" id="movesValue">0</div>
+      <div class="label">Moves</div>
+    </div>
+    <div class="stat">
+      <div class="value" id="matchesValue">0/0</div>
+      <div class="label">Matches</div>
+    </div>
+    <div class="stat">
+      <div class="value" id="timeValue">0:00</div>
+      <div class="label">Time</div>
+    </div>
+  </div>
+
+  <div id="board"></div>
+
+  <footer>Made with 💛 for curious little minds.</footer>
+
+  <div id="overlay">
+    <div class="win-card">
+      <h2>You did it! 🎉</h2>
+      <div class="stars" id="starsDisplay">⭐⭐⭐</div>
+      <p id="winMessage">You matched every animal!</p>
+      <button onclick="startGame()">Play Again</button>
+    </div>
+  </div>
+
+<script>
+  const ANIMALS = ["🐶","🐱","🐼","🦊","🦁","🐸","🐵","🐰","🐷","🐨","🐯","🐔","🐮","🐙","🦄","🐢"];
+
+  let gridSize = 3; // columns count used for easy (3x4=12), hard (4x4=16)
+  let cardsData = [];
+  let flippedCards = [];
+  let matchedCount = 0;
+  let totalPairs = 0;
+  let moves = 0;
+  let lockBoard = false;
+  let timerInterval = null;
+  let secondsElapsed = 0;
+  let audioCtx = null;
+
+  function beep(freq, duration, type = "sine") {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) { /* audio not available, ignore */ }
+  }
+
+  function setDifficulty(cols) {
+    gridSize = cols;
+    document.getElementById("diffEasy").classList.toggle("selected", cols === 3);
+    document.getElementById("diffHard").classList.toggle("selected", cols === 4);
+    startGame();
+  }
+
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  function startGame() {
+    clearInterval(timerInterval);
+    secondsElapsed = 0;
+    updateTimeDisplay();
+    timerInterval = setInterval(() => {
+      secondsElapsed++;
+      updateTimeDisplay();
+    }, 1000);
+
+    const totalCards = gridSize === 3 ? 12 : 16;
+    totalPairs = totalCards / 2;
+    matchedCount = 0;
+    moves = 0;
+    flippedCards = [];
+    lockBoard = false;
+    updateMovesDisplay();
+    updateMatchesDisplay();
+    document.getElementById("overlay").classList.remove("show");
+
+    const chosen = shuffle([...ANIMALS]).slice(0, totalPairs);
+    cardsData = shuffle([...chosen, ...chosen]).map((emoji, index) => ({
+      id: index,
+      emoji,
+      isFlipped: false,
+      isMatched: false,
+    }));
+
+    renderBoard();
+  }
+
+  function renderBoard() {
+    const board = document.getElementById("board");
+    board.innerHTML = "";
+    board.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+
+    cardsData.forEach((card) => {
+      const cardEl = document.createElement("div");
+      cardEl.className = "card";
+      cardEl.dataset.id = card.id;
+      cardEl.innerHTML = `
+        <div class="card-inner">
+          <div class="card-face card-back"></div>
+          <div class="card-face card-front">${card.emoji}</div>
+        </div>
+      `;
+      cardEl.addEventListener("click", () => onCardClick(card.id, cardEl));
+      board.appendChild(cardEl);
+    });
+  }
+
+  function flipCard(el, showFront) {
+    el.classList.add("squishing");
+    setTimeout(() => {
+      el.classList.toggle("flipped", showFront);
+      el.classList.remove("squishing");
+    }, 150);
+  }
+
+  function onCardClick(id, el) {
+    if (lockBoard) return;
+    const card = cardsData.find((c) => c.id === id);
+    if (!card || card.isFlipped || card.isMatched) return;
+
+    card.isFlipped = true;
+    flipCard(el, true);
+    beep(440, 0.08, "triangle");
+    flippedCards.push({ card, el });
+
+    if (flippedCards.length === 2) {
+      moves++;
+      updateMovesDisplay();
+      lockBoard = true;
+      const [first, second] = flippedCards;
+
+      if (first.card.emoji === second.card.emoji) {
+        setTimeout(() => {
+          first.card.isMatched = true;
+          second.card.isMatched = true;
+          first.el.classList.add("matched");
+          second.el.classList.add("matched");
+          matchedCount++;
+          updateMatchesDisplay();
+          beep(660, 0.15, "sine");
+          flippedCards = [];
+          lockBoard = false;
+          if (matchedCount === totalPairs) {
+            finishGame();
+          }
+        }, 350);
+      } else {
+        beep(200, 0.2, "sawtooth");
+        setTimeout(() => {
+          first.el.classList.add("shake");
+          second.el.classList.add("shake");
+        }, 50);
+        setTimeout(() => {
+          first.card.isFlipped = false;
+          second.card.isFlipped = false;
+          flipCard(first.el, false);
+          flipCard(second.el, false);
+          first.el.classList.remove("shake");
+          second.el.classList.remove("shake");
+          flippedCards = [];
+          lockBoard = false;
+        }, 900);
+      }
+    }
+  }
+
+  function updateMovesDisplay() {
+    document.getElementById("movesValue").textContent = moves;
+  }
+
+  function updateMatchesDisplay() {
+    document.getElementById("matchesValue").textContent = `${matchedCount}/${totalPairs}`;
+  }
+
+  function updateTimeDisplay() {
+    const m = Math.floor(secondsElapsed / 60);
+    const s = secondsElapsed % 60;
+    document.getElementById("timeValue").textContent = `${m}:${s.toString().padStart(2, "0")}`;
+  }
+
+  function finishGame() {
+    clearInterval(timerInterval);
+    const perfectMoves = totalPairs;
+    let stars = "⭐";
+    if (moves <= perfectMoves + 2) stars = "⭐⭐⭐";
+    else if (moves <= perfectMoves + 6) stars = "⭐⭐";
+
+    document.getElementById("starsDisplay").textContent = stars;
+    document.getElementById("winMessage").textContent =
+      `You found all ${totalPairs} pairs in ${moves} moves and ${document.getElementById("timeValue").textContent} minutes!`;
+    document.getElementById("overlay").classList.add("show");
+    launchConfetti();
+    beep(523, 0.15);
+    setTimeout(() => beep(659, 0.15), 150);
+    setTimeout(() => beep(784, 0.25), 300);
+  }
+
+  function launchConfetti() {
+    const colors = ["#ff6f91", "#6ee7b7", "#6ec6ff", "#ffd166", "#c084fc"];
+    for (let i = 0; i < 60; i++) {
+      const piece = document.createElement("div");
+      piece.className = "confetti";
+      piece.style.left = Math.random() * 100 + "vw";
+      piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+      piece.style.animationDuration = 1.8 + Math.random() * 1.5 + "s";
+      piece.style.animationDelay = Math.random() * 0.3 + "s";
+      document.body.appendChild(piece);
+      setTimeout(() => piece.remove(), 4000);
+    }
+  }
+
+  startGame();
+</script>
+</body>
+</html>
